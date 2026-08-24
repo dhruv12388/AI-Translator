@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinguaAI - Smart Language Translation Assistant</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen flex flex-col transition-colors duration-200">
+    <div id="root" class="flex-1 flex flex-col"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // Languages List
+        const LANGUAGES = [
+            { code: 'en', name: 'English', native: 'English', speechCode: 'en-US' },
+            { code: 'hi', name: 'Hindi', native: 'हिन्दी', speechCode: 'hi-IN' },
+            { code: 'gu', name: 'Gujarati', native: 'ગુજરાતી', speechCode: 'gu-IN' },
+            { code: 'es', name: 'Spanish', native: 'Español', speechCode: 'es-ES' },
+            { code: 'fr', name: 'French', native: 'Français', speechCode: 'fr-FR' },
+            { code: 'de', name: 'German', native: 'Deutsch', speechCode: 'de-DE' },
+            { code: 'it', name: 'Italian', native: 'Italiano', speechCode: 'it-IT' },
+            { code: 'pt', name: 'Portuguese', native: 'Português', speechCode: 'pt-PT' },
+            { code: 'ru', name: 'Russian', native: 'Русский', speechCode: 'ru-RU' },
+            { code: 'ja', name: 'Japanese', native: '日本語', speechCode: 'ja-JP' },
+            { code: 'ko', name: 'Korean', native: '한국어', speechCode: 'ko-KR' },
+            { code: 'zh', name: 'Chinese', native: '中文', speechCode: 'zh-CN' },
+            { code: 'ar', name: 'Arabic', native: 'العربية', speechCode: 'ar-SA' },
+            { code: 'bn', name: 'Bengali', native: 'বাংলা', speechCode: 'bn-IN' },
+            { code: 'ta', name: 'Tamil', native: 'தமிழ்', speechCode: 'ta-IN' },
+            { code: 'te', name: 'Telugu', native: 'తెలుగు', speechCode: 'te-IN' },
+            { code: 'mr', name: 'Marathi', native: 'मराठी', speechCode: 'mr-IN' },
+            { code: 'pa', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', speechCode: 'pa-IN' },
+            { code: 'ur', name: 'Urdu', native: 'اردو', speechCode: 'ur-PK' },
+            { code: 'nl', name: 'Dutch', native: 'Nederlands', speechCode: 'nl-NL' }
+        ];
+
+        // Quick Phrases
+        const QUICK_PHRASES = [
+            { icon: '👋', category: 'Greeting', text: 'Hello, how are you?' },
+            { icon: '🙏', category: 'Thanks', text: 'Thank you very much.' },
+            { icon: '💼', category: 'Work', text: 'I have a meeting today.' },
+            { icon: '✈️', category: 'Travel', text: 'Where is the airport?' },
+            { icon: '🍽️', category: 'Food', text: 'Can I see the menu?' },
+            { icon: '🏨', category: 'Hotel', text: 'I have a reservation.' }
+        ];
+
+        // Translation Database for Demo & Offline Fallback
+        const TRANSLATION_DB = {
+            "hello": {
+                hi: "नमस्ते",
+                gu: "नमस्ते",
+                es: "Hola",
+                fr: "Bonjour",
+                de: "Hallo",
+                it: "Ciao",
+                ja: "こんにちは",
+                zh: "你好",
+                ar: "مرحبا"
+            },
+            "hello, how are you?": {
+                hi: "नमस्ते, आप कैसे हैं?",
+                gu: "नमस्ते, તમે કેમ છો?",
+                es: "Hola, ¿cómo estás?",
+                fr: "Bonjour, comment ça va?",
+                de: "Hallo, wie geht es dir?",
+                ja: "こんにちは、お元気ですか？"
+            },
+            "good morning": {
+                hi: "सुप्रभात",
+                gu: "सुप्रभात",
+                es: "Buenos días",
+                fr: "Bonjour",
+                de: "Guten Morgen"
+            },
+            "good evening": {
+                hi: "शुभ संध्या",
+                gu: "शुभ સાંજ",
+                es: "Buenas tardes",
+                fr: "Bonsoir",
+                de: "Guten Abend"
+            },
+            "thank you": {
+                hi: "धन्यवाद",
+                gu: "આભાર",
+                es: "Gracias",
+                fr: "Merci",
+                de: "Danke"
+            },
+            "thank you very much": {
+                hi: "बहुत-बहुत धन्यवाद",
+                gu: "ખૂબ ખૂબ આભાર",
+                es: "Muchas gracias",
+                fr: "Merci beaucoup",
+                de: "Vielen Dank"
+            },
+            "how are you?": {
+                hi: "आप कैसे हैं?",
+                gu: "તમે કેમ છો?",
+                es: "¿Cómo estás?",
+                fr: "Comment ça va?",
+                de: "Wie geht es dir?"
+            },
+            "i am fine": {
+                hi: "मैं ठीक हूँ",
+                gu: "હું મજામાં છું",
+                es: "Estoy bien",
+                fr: "Je vais bien",
+                de: "Mir geht es gut"
+            },
+            "what is your name?": {
+                hi: "आपका नाम क्या है?",
+                gu: "તમારું નામ શું છે?",
+                es: "¿Cómo te llamas?",
+                fr: "Quel est votre nom?",
+                de: "Wie heißt du?"
+            },
+            "my name is dhruv": {
+                hi: "मेरा नाम ध्रुव है",
+                gu: "મારું નામ ધ્રુવ છે",
+                es: "Me llamo Dhruv",
+                fr: "Je m'appelle Dhruv",
+                de: "Mein Name ist Dhruv"
+            },
+            "nice to meet you": {
+                hi: "आप से मिलकर खुशी हुई",
+                gu: "તમને મળીને આનંદ થયો",
+                es: "Mucho gusto",
+                fr: "Enchanté",
+                de: "Freut mich"
+            },
+            "where are you from?": {
+                hi: "आप कहाँ से हैं?",
+                gu: "તમે ક્યાંથી છો?",
+                es: "¿De dónde eres?",
+                fr: "D'où venez-vous?",
+                de: "Woher kommst du?"
+            },
+            "i am from india": {
+                hi: "मैं भारत से हूँ",
+                gu: "હું ભારતથી છું",
+                es: "Soy de la India",
+                fr: "Je viens de l'Inde",
+                de: "Ich komme aus Indien"
+            },
+            "i love learning artificial intelligence": {
+                hi: "मुझे आर्टिफिशियल इंटेलिजेंस सीखना पसंद है",
+                gu: "મને આર્ટિફિશિયલ ઇન્ટેલિજન્સ શીખવું ગમે છે",
+                es: "Me encanta aprender inteligencia artificial",
+                fr: "J'adore apprendre l'intelligence artificielle",
+                de: "Ich lerne gerne künstliche Intelligenz"
+            },
+            "i am a student": {
+                hi: "मैं एक छात्र हूँ",
+                gu: "હું એક વિદ્યાર્થી છું",
+                es: "Soy estudiante",
+                fr: "Je suis étudiant",
+                de: "Ich bin Student"
+            },
+            "i am learning machine learning": {
+                hi: "मैं मशीन लर्निंग सीख रहा हूँ",
+                gu: "હું મશીન લર્નિંગ શીખી રહ્યો છું",
+                es: "Estoy aprendiendo aprendizaje automático",
+                fr: "J'apprends l'apprentissage automatique",
+                de: "Ich lerne maschinelles Lernen"
+            },
+            "can you help me?": {
+                hi: "क्या आप मेरी मदद कर सकते हैं?",
+                gu: "શું તમે મને મદદ કરી શકો છો?",
+                es: "¿Puedes ayudarme?",
+                fr: "Pouvez-vous m'aider?",
+                de: "Kannst du mir helfen?"
+            },
+            "please help me": {
+                hi: "कृपया मेरी मदद करें",
+                gu: "કૃપા કરીને મને મદદ કરો",
+                es: "Por favor ayúdame",
+                fr: "S'il vous plaît aidez-moi",
+                de: "Bitte hilf mir"
+            },
+            "see you tomorrow": {
+                hi: "कल मिलते हैं",
+                gu: "કાલે મળીશું",
+                es: "Hasta mañana",
+                fr: "À demain",
+                de: "Bis morgen"
+            },
+            "goodbye": {
+                hi: "अलविदा",
+                gu: "આવજો",
+                es: "Adiós",
+                fr: "Au revoir",
+                de: "Auf Wiedersehen"
+            },
+            "have a nice day": {
+                hi: "आपका दिन शुभ हो",
+                gu: "आपका दिन शुभ हो",
+                es: "Que tengas un buen día",
+                fr: "Bonne journée",
+                de: "Einen schönen Tag noch"
+            },
+            "welcome": {
+                hi: "स्वागत है",
+                gu: "स्वागत છે",
+                es: "Bienvenido",
+                fr: "Bienvenue",
+                de: "Willkommen"
+            },
+            "sorry": {
+                hi: "माफ़ कीजिए",
+                gu: "માફ કરશો",
+                es: "Lo siento",
+                fr: "Désolé",
+                de: "Entschuldigung"
+            },
+            "excuse me": {
+                hi: "सुनिए / क्षमा करें",
+                gu: "ذرا સાંભળો",
+                es: "Disculpe",
+                fr: "Excusez-moi",
+                de: "Entschuldigen Sie"
+            },
+            "how much does this cost?": {
+                hi: "इसकी कीमत क्या है?",
+                gu: "આની કિંમત શું છે?",
+                es: "¿Cuánto cuesta esto?",
+                fr: "Combien ça coûte?",
+                de: "Wie viel kostet das?"
+            },
+            "where is the railway station?": {
+                hi: "रेलवे स्टेशन कहाँ है?",
+                gu: "રેલ્વે સ્ટેશન ક્યાં છે?",
+                es: "¿Dónde está la estación de tren?",
+                fr: "Où est la gare?",
+                de: "Wo ist der Bahnhof?"
+            },
+            "i need help": {
+                hi: "मुझे मदद चाहिए",
+                gu: "મને મદદની જરૂર છે",
+                es: "Necesito ayuda",
+                fr: "J'ai besoin d'aide",
+                de: "Ich brauche Hilfe"
+            },
+            "i don't understand": {
+                hi: "मुझे समझ नहीं आया",
+                gu: "હું સમજી શક્યો નથી",
+                es: "No entiendo",
+                fr: "Je ne comprends pas",
+                de: "Ich verstehe nicht"
+            },
+            "please speak slowly": {
+                hi: "कृपया धीरे बोलें",
+                gu: "કૃપા કરીને ધીમે બોલો",
+                es: "Por favor habla más despacio",
+                fr: "Parlez lentement s'il vous plaît",
+                de: "Bitte sprechen Sie langsam"
+            },
+            "i have a meeting today.": {
+                hi: "मेरी आज एक मीटिंग है।",
+                gu: "મારે આજે એક મીટિંગ છે.",
+                es: "Tengo una reunión hoy.",
+                fr: "J'ai une réunion aujourd'hui.",
+                de: "Ich habe heute ein Meeting."
+            },
+            "where is the airport?": {
+                hi: "एयरपोर्ट कहाँ है?",
+                gu: "એરપોર્ટ ક્યાં છે?",
+                es: "¿Dónde está el aeropuerto?",
+                fr: "Où est l'aéroport?",
+                de: "Wo ist der Flughafen?"
+            },
+            "can i see the menu?": {
+                hi: "क्या मैं मेनू देख सकता हूँ?",
+                gu: "શું હું મેનુ જોઈ શકું છું?",
+                es: "¿Puedo ver el menú?",
+                fr: "Puis-je voir le menu?",
+                de: "Kann ich die Speisekarte sehen?"
+            },
+            "i have a reservation.": {
+                hi: "मेरा आरक्षण है।",
+                gu: "મારું રિઝર્વેશન છે.",
+                es: "Tengo una reserva.",
+                fr: "J'ai une réservation.",
+                de: "Ich habe eine Reservierung."
+            }
+        };
+
+        // Translation Service Function
+        const translateText = async (text, sourceLang, targetLang) => {
+            await new Promise(resolve => setTimeout(resolve, 400)); // simulated latency
+            if (!text || !text.trim()) return "";
+            if (sourceLang === targetLang) return text;
+
+            const cleanText = text.trim().toLowerCase();
+            
+            // Check dictionary exact match
+            if (TRANSLATION_DB[cleanText] && TRANSLATION_DB[cleanText][targetLang]) {
+                return TRANSLATION_DB[cleanText][targetLang];
+            }
+
+            // If target is English and we have reverse match or simple pass-through
+            if (targetLang === 'en') {
+                for (const [eng, translations] of Object.entries(TRANSLATION_DB)) {
+                    if (translations[sourceLang] && translations[sourceLang].toLowerCase() === cleanText) {
+                        return eng;
+                    }
+                }
+            }
+
+            // Fallback for demo sentence generation when not in dictionary
+            return `[${targetLang.toUpperCase()} Translation]: ${text}`;
+        };
+
+        function App() {
+            // State
+            const [activeTab, setActiveTab] = useState('translator'); // 'translator', 'history', 'favorites', 'settings', 'about'
+            const [darkMode, setDarkMode] = useState(() => localStorage.getItem('linguaai_dark') === 'true');
+            const [autoTranslate, setAutoTranslate] = useState(() => localStorage.getItem('linguaai_autotrans') === 'true');
+            const [saveHistoryPref, setSaveHistoryPref] = useState(() => localStorage.getItem('linguaai_savehist') !== 'false');
+            const [ttsEnabled, setTtsEnabled] = useState(() => localStorage.getItem('linguaai_tts') !== 'false');
+            const [voiceInputEnabled, setVoiceInputEnabled] = useState(() => localStorage.getItem('linguaai_voice') !== 'false');
+            const [presentationMode, setPresentationMode] = useState(() => localStorage.getItem('linguaai_presmode') === 'true');
+
+            const [sourceLang, setSourceLang] = useState('en');
+            const [targetLang, setTargetLang] = useState('hi');
+            const [sourceText, setSourceText] = useState('');
+            const [translatedText, setTranslatedText] = useState('');
+            const [isTranslating, setIsTranslating] = useState(false);
+            const [isListening, setIsListening] = useState(false);
+            
+            const [history, setHistory] = useState(() => {
+                try { return JSON.parse(localStorage.getItem('linguaai_history') || '[]'); } catch { return []; }
+            });
+            const [favorites, setFavorites] = useState(() => {
+                try { return JSON.parse(localStorage.getItem('linguaai_favorites') || '[]'); } catch { return []; }
+            });
+
+            const [toast, setToast] = useState(null);
+            const [historySearch, setHistorySearch] = useState('');
+            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+            // Toast helper
+            const showToast = (message) => {
+                setToast(message);
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            // Theme effect
+            useEffect(() => {
+                localStorage.setItem('linguaai_dark', darkMode);
+                if (darkMode) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            }, [darkMode]);
+
+            // Save preferences
+            useEffect(() => { localStorage.setItem('linguaai_autotrans', autoTranslate); }, [autoTranslate]);
+            useEffect(() => { localStorage.setItem('linguaai_savehist', saveHistoryPref); }, [saveHistoryPref]);
+            useEffect(() => { localStorage.setItem('linguaai_tts', ttsEnabled); }, [ttsEnabled]);
+            useEffect(() => { localStorage.setItem('linguaai_voice', voiceInputEnabled); }, [voiceInputEnabled]);
+            useEffect(() => { localStorage.setItem('linguaai_presmode', presentationMode); }, [presentationMode]);
+            useEffect(() => { localStorage.setItem('linguaai_history', JSON.stringify(history)); }, [history]);
+            useEffect(() => { localStorage.setItem('linguaai_favorites', JSON.stringify(favorites)); }, [favorites]);
+
+            // Auto translation debounce
+            useEffect(() => {
+                if (!autoTranslate || !sourceText.trim()) return;
+                if (sourceLang === targetLang) return;
+                const timer = setTimeout(() => {
+                    handleTranslate();
+                }, 600);
+                return () => clearTimeout(timer);
+            }, [sourceText, sourceLang, targetLang, autoTranslate]);
+
+            // Execute translation
+            const handleTranslate = async () => {
+                if (!sourceText.trim()) {
+                    showToast("Please enter text to translate.");
+                    return;
+                }
+                if (sourceLang === targetLang) {
+                    showToast("Please select different source and target languages.");
+                    return;
+                }
+
+                setIsTranslating(true);
+                try {
+                    const result = await translateText(sourceText, sourceLang, targetLang);
+                    setTranslatedText(result);
+                    showToast("Translation completed");
+
+                    if (saveHistoryPref) {
+                        const newItem = {
+                            id: Date.now(),
+                            sourceText,
+                            translatedText: result,
+                            sourceLang,
+                            targetLang,
+                            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString()
+                        };
+                        setHistory(prev => [newItem, ...prev].slice(0, 50));
+                    }
+                } catch (err) {
+                    showToast("Translation service is currently unavailable.");
+                } finally {
+                    setIsTranslating(false);
+                }
+            };
+
+            // Swap languages and text
+            const handleSwap = () => {
+                const tempLang = sourceLang;
+                setSourceLang(targetLang);
+                setTargetLang(tempLang);
+
+                const tempText = sourceText;
+                setSourceText(translatedText);
+                setTranslatedText(tempText);
+            };
+
+            // Clear input and output
+            const handleClear = () => {
+                setSourceText('');
+                setTranslatedText('');
+            };
+
+            // Copy to clipboard
+            const handleCopy = (text) => {
+                if (!text) return;
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast("Translation copied!");
+                }).catch(() => {
+                    showToast("Unable to copy text.");
+                });
+            };
+
+            // Text to speech
+            const handleSpeak = (text, langCode) => {
+                if (!ttsEnabled) {
+                    showToast("Text-to-speech is disabled in settings.");
+                    return;
+             }
+                if (!('speechSynthesis' in window)) {
+                    showToast("Speech synthesis not supported.");
+                    return;
+                }
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                const langObj = LANGUAGES.find(l => l.code === langCode);
+                if (langObj) utterance.lang = langObj.speechCode;
+                window.speechSynthesis.speak(utterance);
+                showToast("Speaking translation...");
+            };
+
+            // Voice input using Web Speech API
+            const handleVoiceInput = () => {
+                if (!voiceInputEnabled) {
+                    showToast("Voice input is disabled in settings.");
+                    return;
+                }
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                    showToast("Voice input is not supported by this browser.");
+                    return;
+                }
+
+                try {
+                    const recognition = new SpeechRecognition();
+                    const langObj = LANGUAGES.find(l => l.code === sourceLang);
+                    if (langObj) recognition.lang = langObj.speechCode;
+                    recognition.interimResults = false;
+                    recognition.maxAlternatives = 1;
+
+                    recognition.onstart = () => {
+                        setIsListening(true);
+                        showToast("Listening...");
+                    };
+
+                    recognition.onresult = (event) => {
+                        const speechResult = event.results[0][0].transcript;
+                        setSourceText(speechResult);
+                        showToast("Voice recognized!");
+                    };
+
+                    recognition.onerror = () => {
+                        showToast("Voice recognition error.");
+                        setIsListening(false);
+                    };
+
+                    recognition.onend = () => {
+                        setIsListening(false);
+                    };
+
+                    recognition.start();
+                } catch (e) {
+                    showToast("Microphone unavailable.");
+                    setIsListening(false);
+                }
+            };
+
+            // Favorites toggle
+            const toggleFavorite = (item) => {
+                const exists = favorites.some(f => f.sourceText === item.sourceText && f.sourceLang === item.sourceLang && f.targetLang === item.targetLang);
+                if (exists) {
+                    setFavorites(prev => prev.filter(f => !(f.sourceText === item.sourceText && f.sourceLang === item.sourceLang && f.targetLang === item.targetLang)));
+                    showToast("Removed from favorites");
+                } else {
+                    setFavorites(prev => [item, ...prev]);
+                    showToast("Added to favorites");
+                }
+            };
+
+            // Statistics computed
+            const stats = useMemo(() => {
+                const totalChars = history.reduce((acc, curr) => acc + (curr.sourceText ? curr.sourceText.length : 0), 0);
+                const usedLangs = new Set([...history.map(h => h.sourceLang), ...history.map(h => h.targetLang)]).size;
+                return {
+                    translations: history.length,
+                    languages: Math.max(usedLangs, 2),
+                    favorites: favorites.length,
+                    characters: totalChars
+                };
+            }, [history, favorites]);
+
+            return (
+                <div className="flex flex-col min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+                    {/* Toast Notification */}
+                    {toast && (
+                        <div className="fixed bottom-5 right-5 z-50 bg-gray-900 dark:bg-gray-800 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2 border border-gray-700 animate-bounce">
+                            <span className="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span>
+                            <span className="text-sm font-medium">{toast}</span>
+                        </div>
+                    )}
+
+                    {/* Header */}
+                    <header className="sticky top-0 z-40 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                            <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveTab('translator')}>
+                                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round5" strokeWidth="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/></svg>
+                                </div>
+                                <div>
+                                    <h1
+                                      className="text-lg font-bold bg-gradient-to-r from-brand-600 to-indigo-500 bg-clip-text text-transparent">LinguaAI</h1>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Smart Translator</p>
+                                </div>
+                            </div>
+
+                            {/* Desktop Nav */}
+                            <nav className="hidden md:flex items-center space-x-1">
+                                <button onClick={() => setActiveTab('translator')} className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'translator' ? 'bg-brand-50 text-brand-600 dark:bg-gray-700 dark:text-brand-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>Translator</button>
+                                <button onClick={() => setActiveTab('history')} className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'history' ? 'bg-brand-50 text-brand-600 dark:bg-gray-700 dark:text-brand-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>History</button>
+                                <button onClick={() => setActiveTab('favorites')} className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'favorites' ? 'bg-brand-50 text-brand-600 dark:bg-gray-700 dark:text-brand-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>Favorites</button>
+                                <button onClick={() => setActiveTab('settings')} className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'settings' ? 'bg-brand-50 text-brand-600 dark:bg-gray-700 dark:text-brand-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>Settings</button>
+                                <button onClick={() => setActiveTab('about')} className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'about' ? 'bg-brand-50 text-brand-600 dark:bg-gray-700 dark:text-brand-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>About</button>
+                            </nav>
+
+                            {/* Right controls */}
+                            <div className="flex items-center space-x-2">
+                                <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" aria-label="Toggle Theme">
+                                    {darkMode ? (
+                                        <svg className="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                                    ) : (
+                                        <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                                    )}
+                                </button>
+                                <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="md:hidden p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">
+                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                           {/* Mobile Dropdown */}
+                        {mobileMenuOpen && (
+                            <div className="md:hidden px-4 pt-2 pb-4 space-y-1 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                                <button onClick={() => { setActiveTab('translator'); setMobileMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-lg text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">Translator</button>
+                                <button onClick={() => { setActiveTab('history'); setMobileMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-lg text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">History</button>
+                                <button onClick={() => { setActiveTab('favorites'); setMobileMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-lg text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">Favorites</button>
+                                <button onClick={() => { setActiveTab('settings'); setMobileMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-lg text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">Settings</button>
+                                <button onClick={() => { setActiveTab('about'); setMobileMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-lg text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">About</button>
+                            </div>
+                        )}
+                    </header>
+
+                    {/* Main Content Area */}
+                    <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                        {/* TRANSLATOR TAB */}
+                        {activeTab === 'translator' && (
+                            <div className="space-y-8 animate-fadeIn">
+                                {!presentationMode && (
+                                    <div className="text-center max-w-3xl mx-auto space-y-3">
+                                        <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Translate the World with LinguaAI</h2>
+                                        <p className="text-gray-600 dark:text-gray-400 text-base sm:text-lg">Fast, simple and intelligent language translation for everyday communication.</p>
+                                    </div>
+                                )}
+
+                                {/* Translator Card */}
+                                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden">
+                                    {/* Top Bar for Languages & Swap */}
+                                    <div className="bg-gray-50 dark:bg-gray-700/50 px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                        <div className="w-full sm:w-56">
+                                            <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Translate from</label>
+                                            <select 
+                                                value={sourceLang} 
+                                                onChange={(e) => setSourceLang(e.target.value)}
+                                                className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                                            >
+                                                {LANGUAGES.map(lang => (
+                                                    <option key={`src-${lang.code}`} value={lang.code}>{lang.name} ({lang.native})</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <button 
+                                            onClick={handleSwap}
+                                            className="p-3 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-transform active:rotate-180 text-brand-600 dark:text-brand-400"
+                                            title="Swap Languages"
+                                        >
+                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                        </button>
+
+                                        <div className="w-full sm:w-56">
+                                            <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Translate to</label>
+                                            <select 
+                                                value={targetLang} 
+                                                onChange={(e) => setTargetLang(e.target.value)}
+                                                className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                                            >
+                                                {LANGUAGES.map(lang => (
+                                                    <option key={`tgt-${lang.code}`} value={lang.code}>{lang.name} ({lang.native})</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+                                     {/* Same Language Warning */}
+                                    {sourceLang === targetLang && (
+                                        <div className="bg-amber-50 dark:bg-amber-900/30 border-l-4 border-amber-500 p-4 text-amber-700 dark:text-amber-300 text-sm">
+                                            Please select two different languages.
+                                        </div>
+                                    )}
+
+                                    {/* Text Areas Panel */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-200 dark:divide-gray-700">
+                                        {/* Left Panel */}
+                                        <div className="p-4 sm:p-6 flex flex-col justify-between">
+                                            <div>
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Source Text</span>
+                                                    <div className="flex items-center space-x-2">
+                                                        <button onClick={handleVoiceInput} className={`p-1.5 rounded-lg text-gray-500 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${isListening ? 'text-red-500 animate-pulse' : ''}`} title="Voice Input">
+                                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+                                                        </button>
+                                                        <button onClick={handleClear} className="p-1.5 rounded-lg text-gray-500 hover:text-red-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="Clear Text">
+                                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <textarea
+                                                    rows="5"
+                                                    maxLength="5000"
+                                                    value={sourceText}
+                                                    onChange={(e) => setSourceText(e.target.value)}
+                                                    placeholder="Enter text to translate..."
+                                                    className="w-full bg-transparent border-0 focus:ring-0 text-gray-800 dark:text-gray-100 placeholder-gray-400 resize-none text-base focus:outline-none"
+                                                ></textarea>
+                                            </div>
+
+                                            <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-400">
+                                                <span>{sourceText.length} / 5000 characters</span>
+                                                <div className="flex items-center space-x-3">
+                                                    <label className="flex items-center space-x-1.5 cursor-pointer">
+                                                        <input type="checkbox" checked={autoTranslate} onChange={(e) => setAutoTranslate(e.target.checked)} className="rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
+                                                        <span>Auto Translate</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Right Panel */}
+                                        <div className="p-4 sm:p-6 flex flex-col justify-between bg-gray-50/50 dark:bg-gray-800/50">
+                                            <div>
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Translation Result</span>
+                                                    <div className="flex items-center space-x-1">
+                                                        <button onClick={() => handleSpeak(translatedText, targetLang)} className="p-1.5 rounded-lg text-gray-500 hover:text-brand-600 hover:bg-gray-200/60 dark:hover:bg-gray-700 transition-colors" title="Listen">
+                                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                                                        </button>
+                                                        <button onClick={() => handleCopy(translatedText)} className="p-1.5 rounded-lg text-gray-500 hover:text-brand-600 hover:bg-gray-200/60 dark:hover:bg-gray-700 transition-colors" title="Copy Translation">
+                                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                                        </button>
+                                                        <button 
+                                                            onClick={() => toggleFavorite({ sourceText, translatedText, sourceLang, targetLang, time: new Date().toLocaleTimeString() })}
+                                                            className={`p-1.5 rounded-lg transition-colors ${favorites.some(f => f.sourceText === sourceText && f.sourceLang === sourceLang && f.targetLang === targetLang) ? 'text-amber-500' : 'text-gray-400 hover:text-amber-500'}`}
+                                                            title="Favorite"
+                                                        >
+                                                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <div className="min-h-[120px] text-gray-800 dark:text-gray-100 text-base font-medium">
+                                                    {isTranslating ? (
+                                                        <div className="flex items-center space-x-2 text-brand-600 dark:text-brand-400 py-4">
+                                                            <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                                                            <span>Translating...</span>
+                                                        </div>
+                                                    ) : (
+                                                        translatedText || <span className="text-gray-400 italic">Translation will appear here...</span>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div
+                                              className="pt-4 border-t border-gray-100 dark:border-gray-700 flex justify-end">
+                                                <button
+                                                    onClick={handleTranslate}
+                                                    disabled={isTranslating}
+                                                    className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-lg shadow-brand-500/25 transition-all transform active:scale-95 disabled:opacity-50"
+                                                >
+                                                    Translate
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Quick Phrases Section */}
+                                <div className="space-y-4">
+                                    <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200">Quick Phrases</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        {QUICK_PHRASES.map((phrase, idx) => (
+                                            <div 
+                                                key={`qp-${idx}`}
+                                                onClick={() => {
+                                                    setSourceText(phrase.text);
+                                                    handleTranslate();
+                                                }}
+                                                className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-brand-500 dark:hover:border-brand-400 cursor-pointer transition-all shadow-sm hover:shadow-md flex items-start space-x-3"
+                                            >
+                                                <span className="text-2xl">{phrase.icon}</span>
+                                                <div>
+                                                    <span className="text-xs font-semibold text-brand-600 dark:text-brand-400 uppercase">{phrase.category}</span>
+                                                    <p className="text-sm font-medium text-gray-800 dark:text-gray-200 mt-0.5">"{phrase.text}"</p>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Recent Translations Dashboard Section */}
+                                {history.length > 0 && (
+                                    <div className="space-y-4 pt-4">
+                                        <div className="flex items-center justify-between">
+                                            <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200">Recent Translations</h3>
+                                            <button onClick={() => setActiveTab('history')} className="text-sm font-semibold text-brand-600 hover:underline">View All</button>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                            {history.slice(0, 3).map((item) => (
+                                                <div 
+                                                    key={`recent-${item.id}`} 
+                                                    onClick={() => {
+                                                        setSourceLang(item.sourceLang);
+                                                        setTargetLang(item.targetLang);
+                                                        setSourceText(item.sourceText);
+                                                        setTranslatedText(item.translatedText);
+                                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                    }}
+                                                    className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 cursor-pointer hover:shadow-md transition-all space-y-2"
+                                                >
+                                                    <div className="flex justify-between text-xs text-gray-400 font-medium">
+                                                        <span>{item.sourceLang.toUpperCase()} → {item.targetLang.toUpperCase()}</span>
+                                                        <span>{item.time}</span>
+                                                    </div>
+                                                    <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{item.sourceText}</p>
+                                                    <p className="text-sm text-brand-600 dark:text-brand-400 font-semibold truncate">{item.translatedText}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Statistics Widget */}
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">
+                                    <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                        <p className="text-xs font-medium text-gray-500 uppercase">Translations</p>
+                                        <p className="text-2xl font-bold text-brand-600 dark:text-brand-400 mt-1">{stats.translations}</p>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                        <p className="text-xs font-medium text-gray-500 uppercase">Languages Used</p>
+                                        <p className="text-2xl font-bold text-brand-600 dark:text-brand-400 mt-1">{stats.languages}</p>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                        <p className="text-xs font-medium text-gray-500 uppercase">Favorites</p>
+                                        <p className="text-2xl font-bold text-brand-600 dark:text-brand-400 mt-1">{stats.favorites}</p>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                        <p className="text-xs font-medium text-gray-500 uppercase">Characters</p>
+                                        <p className="text-2xl font-bold text-brand-600 dark:text-brand-400 mt-1">{stats.characters}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                      {/* HISTORY TAB */}
+                        {activeTab === 'history' && (
+                            <div className="space-y-6 animate-fadeIn max-w-4xl mx-auto">
+                                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                                    <div>
+                                        <h2 className="text-2xl font-bold">Translation History</h2>
+                                        <p className="text-sm text-gray-500">Your past translations saved automatically</p>
+                                    </div>
+                                    {history.length > 0 && (
+                                        <button 
+                                            onClick={() => {
+                                                if (confirm("Are you sure you want to clear all history?")) {
+                                                    setHistory([]);
+                                                    showToast("History cleared");
+                                                }
+                                            }}
+                                            className="px-4 py-2 rounded-xl bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400 text-sm font-semibold hover:bg-red-100 transition-colors"
+                                        >
+                                            Clear History
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="relative">
+                                    <input 
+                                        type="text"
+                                        placeholder="Search history by text or language..."
+                                        value={historySearch}
+                                        onChange={(e) => setHistorySearch(e.target.value)}
+                                        className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-4 py-3 pl-10 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                                    />
+                                    <svg className="w-5 h-5 text-gray-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                </div>
+
+                                <div className="space-y-3">
+                                    {history.filter(h => h.sourceText.toLowerCase().includes(historySearch.toLowerCase()) || h.translatedText.toLowerCase().includes(historySearch.toLowerCase()) || h.sourceLang.includes(historySearch) || h.targetLang.includes(historySearch)).length === 0 ? (
+                                        <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
+                                            <p className="text-gray-500">No translation history found.</p>
+                                        </div>
+                                    ) : (
+                                        history.filter(h => h.sourceText.toLowerCase().includes(historySearch.toLowerCase()) || h.translatedText.toLowerCase().includes(historySearch.toLowerCase()) || h.sourceLang.includes(historySearch) || h.targetLang.includes(historySearch)).map(item => (
+                                            <div key={item.id} className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center space-x-2 text-xs font-semibold text-brand-600 dark:text-brand-400">
+                                                        <span>{item.sourceLang.toUpperCase()} → {item.targetLang.toUpperCase()}</span>
+                                                        <span className="text-gray-300">•</span>
+                                                        <span className="text-gray-400">{item.time}</span>
+                                                    </div>
+                                                    <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{item.sourceText}</p>
+                                                    <p className="text-sm font-semibold text-brand-600 dark:text-brand-300">{item.translatedText}</p>
+                                                </div>
+                                                <div className="flex items-center space-x-2 self-end sm:self-center">
+                                                    <button onClick={() => { setSourceLang(item.sourceLang); setTargetLang(item.targetLang); setSourceText(item.sourceText); setTranslatedText(item.translatedText); setActiveTab('translator'); }} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:text-brand-600" title="Reuse">
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                                    </button>
+                                                    <button onClick={() => handleCopy(item.translatedText)} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:text-brand-600" title="Copy">
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                                    </button>
+                                                    <button onClick={() => handleSpeak(item.translatedText, item.targetLang)} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:text-brand-600" title="Speak">
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                                                    </button>
+                                                    <button onClick={() => setHistory(prev => prev.filter(h => h.id !== item.id))} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-red-500 hover:bg-red-50" title="Delete">
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* FAVORITES TAB */}
+                        {activeTab === 'favorites' && (
+                            <div className="space-y-6 animate-fadeIn max-w-4xl mx-auto">
+                                <div>
+                                    <h2 className="text-2xl font-bold">Saved Favorites</h2>
+                                    <p className="text-sm text-gray-500">Quickly access your starred translations</p>
+                                </div>
+
+                                <div className="space-y-3">
+                                    {favorites.length === 0 ? (
+                                        <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
+                                            <p className="text-gray-500">No favorite translations saved yet. Click the star icon on any translation to save it here.</p>
+                                        </div>
+                                    ) : (
+                                        favorites.map((item, idx) => (
+                                            <div key={`fav-${idx}`} className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center space-x-2 text-xs font-semibold text-brand-600 dark:text-brand-400">
+                                                        <span>{item.sourceLang.toUpperCase()} → {item.targetLang.toUpperCase()}</span>
+                                                    </div>
+                                                    <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{item.sourceText}</p>
+                                                  <p className="text-sm font-semibold text-brand-600 dark:text-brand-300">{item.translatedText}</p>
+                                                </div>
+                                                <div className="flex items-center space-x-2">
+                                                    <button onClick={() => { setSourceLang(item.sourceLang); setTargetLang(item.targetLang); setSourceText(item.sourceText); setTranslatedText(item.translatedText); setActiveTab('translator'); }} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:text-brand-600" title="Reuse">
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                                    </button>
+                                                    <button onClick={() => handleCopy(item.translatedText)} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:text-brand-600" title="Copy">
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                                    </button>
+                                                    <button onClick={() => handleSpeak(item.translatedText, item.targetLang)} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:text-brand-600" title="Speak">
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                                                    </button>
+                                                    <button onClick={() => toggleFavorite(item)} className="p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-500" title="Remove Favorite">
+                                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* SETTINGS TAB */}
+                        {activeTab === 'settings' && (
+                            <div className="space-y-6 animate-fadeIn max-w-2xl mx-auto bg-white dark:bg-gray-800 p-6 sm:p-8 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                                <div>
+                                    <h2 className="text-2xl font-bold">Settings & Preferences</h2>
+                                    <p className="text-sm text-gray-500">Configure your LinguaAI experience</p>
+                                </div>
+
+                                <div className="space-y-6 divide-y divide-gray-100 dark:divide-gray-700">
+                                    <div className="flex items-center justify-between pt-4">
+                                        <div>
+                                            <p className="font-semibold text-gray-800 dark:text-gray-200">Auto Translate</p>
+                                            <p className="text-xs text-gray-500">Translate text automatically as you type</p>
+                                        </div>
+                                        <input type="checkbox" checked={autoTranslate} onChange={(e) => setAutoTranslate(e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
+                                    </div>
+
+                                    <div className="flex items-center justify-between pt-4">
+                                        <div>
+                                            <p className="font-semibold text-gray-800 dark:text-gray-200">Save Translation History</p>
+                                            <p className="text-xs text-gray-500">Keep history of successful translations</p>
+                                        </div>
+                                        <input type="checkbox" checked={saveHistoryPref} onChange={(e) => setSaveHistoryPref(e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
+                                    </div>
+
+                                    <div className="flex items-center justify-between pt-4">
+                                        <div>
+                                            <p className="font-semibold text-gray-800 dark:text-gray-200">Text-to-Speech (TTS)</p>
+                                            <p className="text-xs text-gray-500">Enable audio reading of translations</p>
+                                        </div>
+                                        <input type="checkbox" checked={ttsEnabled} onChange={(e) => setTtsEnabled(e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
+                                    </div>
+
+                                    <div className="flex items-center justify-between pt-4">
+                                        <div>
+                                            <p className="font-semibold text-gray-800 dark:text-gray-200">Voice Input (Speech Recognition)</p>
+                                            <p className="text-xs text-gray-500">Allow microphone input for speech-to-text</p>
+                                        </div>
+                                        <input type="checkbox" checked={voiceInputEnabled} onChange={(e) => setVoiceInputEnabled(e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
+                                    </div>
+
+                                    <div className="flex items-center justify-between pt-4">
+                                        <div>
+                                            <p className="font-semibold text-gray-800 dark:text-gray-200">Presentation Mode</p>
+                                            <p className="text-xs text-gray-500">Streamline UI for live internship demo presentation</p>
+                                        </div>
+                                        <input type="checkbox" checked={presentationMode} onChange={(e) => setPresentationMode(e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
+                                    </div>
+
+                                    <div className="pt-6 flex justify-end">
+                                        <button 
+                                            onClick={() => {
+                                                if (confirm("Reset all settings to default?")) {
+                                                    setAutoTranslate(false);
+                                                    setSaveHistoryPref(true);
+                                                    setTtsEnabled(true);
+                                                    setVoiceInputEnabled(true);
+                                                    setPresentationMode(false);
+                                                    showToast("Settings reset successfully");
+                                                }
+                                            }}
+                                          className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-gray-200 transition-colors"
+                                        >
+                                            Reset Settings
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ABOUT TAB */}
+                        {activeTab === 'about' && (
+                            <div className="space-y-6 animate-fadeIn max-w-3xl mx-auto bg-white dark:bg-gray-800 p-6 sm:p-8 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                                <div>
+                                    <h2 className="text-2xl font-bold">About LinguaAI</h2>
+                                    <p className="text-xs text-brand-600 dark:text-brand-400 font-semibold mt-1">Built as an AI/ML Internship Project Presentation</p>
+                                </div>
+
+                                <p className="text-gray-600 dark:text-gray-300 text-base leading-relaxed">
+                                    LinguaAI is a modern language translation assistant designed to make multilingual communication simple and accessible. It provides text translation, voice input, text-to-speech, translation history and favorite translations through a clean and responsive interface.
+                                </p>
+
+                                <div className="space-y-3">
+                                    <h3 className="text-lg font-bold">Key Features</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600 dark:text-gray-300">
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Multi-language translation</span></div>
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Voice input (Speech Recognition)</span></div>
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Text-to-Speech audio reading</span></div>
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Translation history & Search</span></div>
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Starred favorites</span></div>
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Quick phrases for travel & work</span></div>
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Dark/Light theme toggle</span></div>
+                                        <div className="flex items-center space-x-2"><span className="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Fully responsive design</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="mt-auto border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800 py-6">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+                            <div>
+                                <p className="font-bold text-sm bg-gradient-to-r from-brand-600 to-indigo-500 bg-clip-text text-transparent">LinguaAI</p>
+                                <p className="text-xs text-gray-500">Smart Language Translation Assistant • Built as an AI/ML internship project.</p>
+                            </div>
+                            <div className="flex items-center space-x-6 text-sm text-gray-600 dark:text-gray-400">
+                                <button onClick={() => setActiveTab('translator')} className="hover:text-brand-600">Translator</button>
+                                <button onClick={() => setActiveTab('history')} className="hover:text-brand-600">History</button>
+                                <button onClick={() => setActiveTab('favorites')} className="hover:text-brand-600">Favorites</button>
+                                <button onClick={() => setActiveTab('about')} className="hover:text-brand-600">About</button>
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
+                                                  
